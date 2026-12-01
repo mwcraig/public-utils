@@ -347,8 +347,8 @@ class StarItem(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
             lt=360,
             title="Right Ascension",
             description=(
-                "Right Ascension of the star (in decimal degrees) at "
-                "the epoch specified in the metadata"
+                "Right Ascension of the star (in decimal degrees), in the "
+                "ICRS reference frame"
             ),
             json_schema_extra=dict(unit="degree"),
             examples=[212.56789]
@@ -362,8 +362,8 @@ class StarItem(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
             le=90,
             title="Declination",
             description=(
-                "Declination of the star (in decimal degrees) at "
-                "the epoch specified in the metadata"
+                "Declination of the star (in decimal degrees), in the "
+                "ICRS reference frame"
             ),
             json_schema_extra=dict(unit="degree"),
             examples=[-12.12345]
@@ -384,9 +384,12 @@ class StarItem(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
     count_err: Annotated[
         float,
         Field(
-            ge=0,
+            gt=0,
             title="Count Error",
-            description="Error in the total integrated counts of the star",
+            description=(
+                "Error in the total integrated counts of the star, "
+                "greater than 0"
+            ),
             json_schema_extra=dict(unit="adu"),
             examples=[15300.1]
         ),
@@ -452,7 +455,9 @@ class StarList(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
                 "to 6 digits and "
                 "optional `Z` or `±HH:MM` offset (a space may replace the "
                 "`T`); without an offset the time is UTC, such as "
-                "2021-06-15T03:45:00 or 2021-06-15T03:45:00Z"
+                "2021-06-15T03:45:00 or 2021-06-15T03:45:00Z. The date must "
+                "exist: the pattern checks the form only, and the Python "
+                "reader also refuses a date such as February 30"
             ),
             examples=["2021-06-15T03:45:00"]
         ),
@@ -464,7 +469,7 @@ class StarList(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
             ge=-90,
             le=90,
             title="Site Latitude",
-            description="Latitude of the observing site",
+            description="Latitude of the observing site, positive north",
             json_schema_extra=dict(unit="degree"),
             examples=[-41.56896]
         ),
@@ -476,7 +481,7 @@ class StarList(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
             ge=-180,
             le=180,
             title="Site Longitude",
-            description="Longitude of the observing site",
+            description="Longitude of the observing site, positive east",
             json_schema_extra=dict(unit="degree"),
             examples=[-71.23841]
         ),
@@ -485,8 +490,13 @@ class StarList(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
     site_elev: Annotated[
         float,
         Field(
+            ge=-500,
+            le=9000,
             title="Site Elevation",
-            description="Observer's elevation above mean sea level",
+            description=(
+                "Observer's elevation above mean sea level, from -500 to "
+                "9000, a sanity range"
+            ),
             json_schema_extra=dict(unit="meter"),
             examples=[211.0]
         ),
@@ -525,9 +535,9 @@ class StarList(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
     exposure: Annotated[
         float,
         Field(
-            ge=0,
+            gt=0,
             title="Exposure Time",
-            description="Effective duration of exposure",
+            description="Effective duration of exposure, greater than 0",
             json_schema_extra=dict(unit="second"),
             examples=[30.0]
         ),
@@ -536,9 +546,10 @@ class StarList(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
     tel_manufac: Annotated[
         str,
         Field(
+            min_length=1,
             max_length=31,
             title="Telescope Manufacturer",
-            description="Name of the telescope manufacturer",
+            description="Name of the telescope manufacturer, not empty",
             json_schema_extra=dict(unit="none"),
             examples=["Celestron"]
         )
@@ -585,9 +596,10 @@ class StarList(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
     tel_model: Annotated[
         str,
         Field(
+            min_length=1,
             max_length=31,
             title="Telescope Model",
-            description="Model of the telescope",
+            description="Model of the telescope, not empty",
             json_schema_extra=dict(unit="none"),
             examples=["Origin 1"]
         )
@@ -617,10 +629,10 @@ class StarList(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
     largest_usable_adu_value: Annotated[
         int,
         Field(
-            ge=0,
+            gt=0,
             le=2_147_483_647,
             title="Largest Usable ADU Value",
-            description="Largest usable analog-to-digital unit value",
+            description="Largest usable analog-to-digital unit value, greater than 0",
             json_schema_extra=dict(unit="adu"),
             examples=[41000]
         ),
@@ -629,9 +641,9 @@ class StarList(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
     egain: Annotated[
         float,
         Field(
-            ge=0,
+            gt=0,
             title="System gain",
-            description="Gain of the camera in e-/adu",
+            description="Gain of the camera in e-/adu, greater than 0",
             json_schema_extra=dict(unit="e-/adu"),
             examples=[1.2]
         ),
@@ -676,8 +688,12 @@ class StarList(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
         str,
         Field(
             max_length=15,
+            pattern=r"^ICRS$",
             title="Coordinate Reference Frame",
-            description="Reference frame of the observation",
+            description=(
+                "Reference frame of the star coordinates `ra` and `dec`; "
+                "must be `ICRS`, the only frame accepted"
+            ),
             json_schema_extra=dict(unit="none"),
             examples=["ICRS"]
         )
@@ -1363,6 +1379,13 @@ _1_INT_MAXIMA = {
 }
 _1_MAX_STAR_LISTS = 1000
 _1_MAX_PHOTOMETRY_SOFTWARE = 100
+# Numeric fields 1.0.0 requires to be greater than 0 (0.4 allowed 0), strings
+# it requires to be non-empty, the range of site_elev and the one refframe.
+_1_POSITIVE_STAR_LIST = ("exposure", "egain", "largest_usable_adu_value")
+_1_POSITIVE_STAR_ITEM = ("count_err",)
+_1_NON_EMPTY = ("tel_manufac", "tel_model")
+_1_SITE_ELEV_RANGE = (-500, 9000)
+_1_REFFRAME = "ICRS"
 # The numpy dtype kinds (bool, str, bytes, void) of a numpy wrapper of a
 # value 1.0.0 refuses in a numeric field.
 _1_REPAIRED_DTYPE_KINDS = "bUSV"
@@ -1490,6 +1513,36 @@ def _refuse_over_limit(path, count, limit, unit):
         )
 
 
+def _refuse_not_positive(record, names, path):
+    """
+    Refuse a number that 1.0.0 requires to be greater than 0 and is not.
+
+    Parameters
+    ----------
+    record : dict
+        A star list or star item from a 0.4 file, after `_repair_numbers`.
+    names : tuple of str
+        The fields of ``record`` that 1.0.0 requires to be greater than 0.
+    path : str
+        Where ``record`` is in the file, such as ``star_lists[0]``, for the
+        error message.
+
+    Raises
+    ------
+    ValueError
+        If one of the fields holds a number that is 0 or less; the message
+        names the field. A value that is not a number is left for validation
+        to reject.
+    """
+    for name in names:
+        number = _as_number(record.get(name))
+        if number is not None and number <= 0:
+            raise ValueError(
+                f"{path}.{name} is {record[name]!r}; "
+                + _1_CANNOT_UPGRADE.format(rule="requires more than 0")
+            )
+
+
 def _star_list_1(star_list, path):
     """
     Migrate one star list of a 0.4 file to schema version 1.0.0.
@@ -1516,8 +1569,11 @@ def _star_list_1(star_list, path):
     ValueError
         If the observer code is not 2 to 7 letters, ``obs_time`` is not of
         the 1.0.0 form or not a real date and time, ``tel_manufac`` or ``tel_model`` is longer
-        than 31 characters, an integer field is over its 1.0.0 maximum, or
-        ``photometry_software`` has more than 100 entries.
+        than 31 characters or empty, an integer field is over its 1.0.0
+        maximum, ``photometry_software`` has more than 100 entries,
+        ``exposure``, ``egain``, ``largest_usable_adu_value`` or a star
+        item's ``count_err`` is not greater than 0, ``site_elev`` is outside
+        -500 to 9000, or ``refframe`` is not ``ICRS``.
     """
     star_list = _keep_defined(star_list, _aavso_starlist_v0_4.StarList)
     if not isinstance(star_list, dict):
@@ -1544,6 +1600,26 @@ def _star_list_1(star_list, path):
         value = star_list.get(name)
         if isinstance(value, str):
             _refuse_over_limit(f"{path}.{name}", len(value), limit, "characters")
+    for name in _1_NON_EMPTY:
+        if isinstance(star_list.get(name), str) and not star_list[name]:
+            raise ValueError(
+                f"{path}.{name} is empty; "
+                + _1_CANNOT_UPGRADE.format(rule="requires at least 1 character")
+            )
+    refframe = star_list.get("refframe")
+    if isinstance(refframe, str) and refframe != _1_REFFRAME:
+        raise ValueError(
+            f"{path}.refframe is {refframe!r}; "
+            + _1_CANNOT_UPGRADE.format(rule=f"accepts only {_1_REFFRAME}")
+        )
+    _refuse_not_positive(star_list, _1_POSITIVE_STAR_LIST, path)
+    site_elev = _as_number(star_list.get("site_elev"))
+    low, high = _1_SITE_ELEV_RANGE
+    if site_elev is not None and not low <= site_elev <= high:
+        raise ValueError(
+            f"{path}.site_elev is {star_list['site_elev']!r}; "
+            + _1_CANNOT_UPGRADE.format(rule=f"allows {low} to {high}")
+        )
     for name, limit in _1_INT_MAXIMA.items():
         # _repair_numbers has already read "70000" as 70000; _as_number also
         # reads numbers upgrade() called directly may pass, such as numpy
@@ -1562,9 +1638,12 @@ def _star_list_1(star_list, path):
     items = star_list.get("staritems")
     if isinstance(items, (list, tuple)):
         items = [_keep_defined(item, _aavso_starlist_v0_4.StarItem) for item in items]
-        for item in items:
+        for index, item in enumerate(items):
             if isinstance(item, dict):
                 _repair_numbers(item, _0_4_STAR_ITEM_FLOATS)
+                _refuse_not_positive(
+                    item, _1_POSITIVE_STAR_ITEM, f"{path}.staritems[{index}]"
+                )
         star_list["staritems"] = items
     return star_list
 
@@ -1592,8 +1671,8 @@ def _migrate_0_4_to_1(data):
     Raises
     ------
     ValueError
-        If the file has more than 1000 star lists, or a star list has a value
-        1.0.0 cannot hold (see `_star_list_1`). Through `StarListSet`
+        If the file has more than 1000 star lists, or a star list or one of
+        its star items has a value 1.0.0 cannot hold (see `_star_list_1`). Through `StarListSet`
         pydantic reports it as a ``ValidationError`` (type ``value_error``);
         from `upgrade` it is raised as is. Such a file is valid for 0.4 but
         has no honest 1.0.0 form.

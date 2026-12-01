@@ -33,8 +33,13 @@ from aavso_starlist_schema import (
     _1_MAX_PHOTOMETRY_SOFTWARE,
     _1_MAX_STAR_LISTS,
     _1_MAX_STRING_LENGTHS,
+    _1_NON_EMPTY,
     _1_OBS_TIME,
     _1_OBSERVER,
+    _1_POSITIVE_STAR_ITEM,
+    _1_POSITIVE_STAR_LIST,
+    _1_REFFRAME,
+    _1_SITE_ELEV_RANGE,
     _MIGRATIONS,
     _OBS_TIME_PATTERN,
     SCHEMA_VERSION,
@@ -1607,8 +1612,8 @@ def test_0_4_migration_repairs_every_kind_the_current_model_refuses(value):
         pytest.param(name, value, expected, id=f"{name}-{value}")
         for name in _0_4_STAR_LIST_INTS
         for value, expected in [("5E+1", 50), ("0E+2", 0)]
-        # 0 is valid for 0.4 only where the field allows it.
-        if expected or name in ("adc_depth", "largest_usable_adu_value")
+        # 0 only where both 0.4 and 1.0.0 allow it.
+        if expected or name == "adc_depth"
     ],
 )
 def test_decimal_with_an_exponent_in_a_0_4_int_field_becomes_the_int(name, value, expected):
@@ -1855,6 +1860,72 @@ def _set_1001_star_lists(data):
             "has 1001 entries; schema version 1.0.0 allows at most 1000",
             id="too-many-star-lists",
         ),
+        pytest.param(
+            _set_one(("star_lists", 0, "exposure"), 0),
+            "star_lists[0].exposure",
+            "is 0; schema version 1.0.0 requires more than 0",
+            id="exposure-zero",
+        ),
+        pytest.param(
+            _set_one(("star_lists", 1, "egain"), 0.0),
+            "star_lists[1].egain",
+            "is 0.0; schema version 1.0.0 requires more than 0",
+            id="egain-zero",
+        ),
+        pytest.param(
+            _set_one(("star_lists", 0, "egain"), False),
+            "star_lists[0].egain",
+            "is 0.0; schema version 1.0.0 requires more than 0",
+            id="egain-false",
+        ),
+        pytest.param(
+            _set_one(("star_lists", 0, "largest_usable_adu_value"), "0"),
+            "star_lists[0].largest_usable_adu_value",
+            "is 0; schema version 1.0.0 requires more than 0",
+            id="adu-value-zero-as-string",
+        ),
+        pytest.param(
+            _set_one(("star_lists", 0, "staritems", 1, "count_err"), 0),
+            "star_lists[0].staritems[1].count_err",
+            "is 0; schema version 1.0.0 requires more than 0",
+            id="count-err-zero",
+        ),
+        pytest.param(
+            _set_one(("star_lists", 0, "site_elev"), -500.5),
+            "star_lists[0].site_elev",
+            "is -500.5; schema version 1.0.0 allows -500 to 9000",
+            id="site-elev-too-low",
+        ),
+        pytest.param(
+            _set_one(("star_lists", 1, "site_elev"), 9001),
+            "star_lists[1].site_elev",
+            "is 9001; schema version 1.0.0 allows -500 to 9000",
+            id="site-elev-too-high",
+        ),
+        pytest.param(
+            _set_one(("star_lists", 0, "tel_manufac"), ""),
+            "star_lists[0].tel_manufac",
+            "is empty; schema version 1.0.0 requires at least 1 character",
+            id="tel-manufac-empty",
+        ),
+        pytest.param(
+            _set_one(("star_lists", 1, "tel_model"), ""),
+            "star_lists[1].tel_model",
+            "is empty; schema version 1.0.0 requires at least 1 character",
+            id="tel-model-empty",
+        ),
+        pytest.param(
+            _set_one(("star_lists", 0, "refframe"), "FK5"),
+            "star_lists[0].refframe",
+            "is 'FK5'; schema version 1.0.0 accepts only ICRS",
+            id="refframe-fk5",
+        ),
+        pytest.param(
+            _set_one(("star_lists", 0, "refframe"), "icrs"),
+            "star_lists[0].refframe",
+            "is 'icrs'; schema version 1.0.0 accepts only ICRS",
+            id="refframe-lowercase",
+        ),
     ],
 )
 def test_0_4_file_the_new_generation_cannot_hold_is_rejected(mutate, path, problem):
@@ -1862,7 +1933,11 @@ def test_0_4_file_the_new_generation_cannot_hold_is_rejected(mutate, path, probl
     # that is not 2 to 7 letters, an obs_time not of the 1.0.0 form or not a
     # real date and time, a telescope string longer than 31 characters, an integer
     # over its new maximum (also as a string, which the frozen 0.4 model
-    # accepts), or more star lists or software entries than 1.0.0 allows.
+    # accepts), more star lists or software entries than 1.0.0 allows, a 0
+    # where 1.0.0 requires more than 0 (exposure, egain, the largest usable
+    # adu value, a star's count error), a site elevation outside -500 to
+    # 9000, an empty telescope manufacturer or model, or a reference frame
+    # other than ICRS.
     # The migration refuses it naming the field: through the model that is
     # the usual ValidationError, not a MigrationResultError; from upgrade()
     # it is the ValueError itself. The refusal comes before the warning, so
@@ -1908,6 +1983,27 @@ def test_0_4_migration_limits_match_the_current_models():
     }
     assert _1_MAX_PHOTOMETRY_SOFTWARE == properties["photometry_software"]["maxItems"]
     assert _1_MAX_STAR_LISTS == set_properties["star_lists"]["maxItems"]
+    # Exactly the fields the migration refuses a 0 in have an exclusive
+    # minimum of 0 that the frozen 0.4 models lack, exactly those it refuses
+    # empty have a minimum length, and the site elevation range and the
+    # reference frame are the models'.
+    for names, model, model_0_4 in (
+        (_1_POSITIVE_STAR_LIST, StarList, _aavso_starlist_v0_4.StarList),
+        (_1_POSITIVE_STAR_ITEM, StarItem, _aavso_starlist_v0_4.StarItem),
+    ):
+        properties_0_4 = model_0_4.model_json_schema()["properties"]
+        assert set(names) == {
+            name for name, prop in model.model_json_schema()["properties"].items()
+            if prop.get("exclusiveMinimum") == 0
+            and properties_0_4[name].get("exclusiveMinimum") != 0
+        }
+    assert set(_1_NON_EMPTY) == {
+        name for name, prop in properties.items() if prop.get("minLength") == 1
+    }
+    assert _1_SITE_ELEV_RANGE == (
+        properties["site_elev"]["minimum"], properties["site_elev"]["maximum"]
+    )
+    assert properties["refframe"]["pattern"] == f"^{_1_REFFRAME}$"
     # The migration accepts the letters in any case and uppercases them.
     assert properties["observer"]["pattern"] == "^" + _1_OBSERVER.pattern.replace(
         "A-Za-z", "A-Z"

@@ -620,12 +620,17 @@ def test_photometry_software_survives_a_table_round_trip():
     assert result == star_list
 
 
-# obs_time is left out: its pattern allows at most 32 characters, so its
-# maxLength of 63 cannot be reached by a valid value.
+# obs_time and refframe are left out: the pattern of obs_time allows at most
+# 32 characters and refframe must be ICRS, so neither maxLength can be
+# reached by a valid value.
 @pytest.mark.parametrize(
     "field_name,limit",
-    [(name, limit) for name, limit in STRING_LIMITS.items() if name != "obs_time"],
-    ids=[name for name in STRING_LIMITS if name != "obs_time"],
+    [
+        (name, limit)
+        for name, limit in STRING_LIMITS.items()
+        if name not in ("obs_time", "refframe")
+    ],
+    ids=[name for name in STRING_LIMITS if name not in ("obs_time", "refframe")],
 )
 def test_string_field_accepts_its_maximum_length(field_name, limit):
     # A string exactly as long as its field allows is accepted and kept.
@@ -862,6 +867,104 @@ def test_photometry_software_rejects_one_over_the_maximum():
     assert excinfo.value.errors()[0]["loc"] == ("photometry_software",)
 
 
+@pytest.mark.parametrize(
+    "klass, field_name",
+    [
+        pytest.param(klass, field_name, id=f"{klass.__name__}-{field_name}")
+        for klass, field_name in [
+            (StarItem, "count_err"),
+            (StarList, "exposure"),
+            (StarList, "egain"),
+            (StarList, "largest_usable_adu_value"),
+        ]
+    ],
+)
+def test_field_a_consumer_divides_by_or_compares_against_rejects_zero(klass, field_name):
+    # A consumer divides by the exposure, the count error and the gain, and
+    # a largest usable adu value of 0 marks every star as saturated, so 0 is
+    # refused in each, naming the field; a positive value passes.
+    data = klass.from_examples().model_dump()
+    data[field_name] = 0
+
+    with pytest.raises(ValidationError, match="greater than 0") as excinfo:
+        klass.model_validate(data)
+
+    assert excinfo.value.errors()[0]["loc"] == (field_name,)
+    data[field_name] = 1
+    assert getattr(klass.model_validate(data), field_name) == 1
+
+
+def test_tot_count_accepts_zero():
+    # Background-subtracted counts clipped at zero are a real measurement,
+    # so tot_count, unlike count_err, may be 0.
+    data = StarItem.from_examples().model_dump()
+    data["tot_count"] = 0
+
+    assert StarItem.model_validate(data).tot_count == 0
+
+
+@pytest.mark.parametrize("value", [-500, 0, 9000])
+def test_site_elev_accepts_its_range(value):
+    # The ends of the sanity range, below the lowest land and above the
+    # highest summit, are accepted.
+    data = StarList.from_examples().model_dump()
+    data["site_elev"] = value
+
+    assert StarList.model_validate(data).site_elev == value
+
+
+@pytest.mark.parametrize("value", [-500.5, 9000.5, 211000.0])
+def test_site_elev_rejects_values_outside_its_range(value):
+    # An elevation outside the range, such as one written in millimetres,
+    # is rejected, naming the field.
+    data = StarList.from_examples().model_dump()
+    data["site_elev"] = value
+
+    with pytest.raises(ValidationError) as excinfo:
+        StarList.model_validate(data)
+
+    assert excinfo.value.errors()[0]["loc"] == ("site_elev",)
+
+
+@pytest.mark.parametrize("field_name", ["tel_manufac", "tel_model"])
+def test_telescope_name_rejects_an_empty_string(field_name):
+    # The manufacturer and model identify the system, so neither may be
+    # empty; one character is enough.
+    data = StarList.from_examples().model_dump()
+    data[field_name] = ""
+
+    with pytest.raises(ValidationError, match="at least 1 character") as excinfo:
+        StarList.model_validate(data)
+
+    assert excinfo.value.errors()[0]["loc"] == (field_name,)
+    data[field_name] = "x"
+    assert getattr(StarList.model_validate(data), field_name) == "x"
+
+
+@pytest.mark.parametrize("field_name", ["tel_firmware", "block_filter"])
+def test_firmware_and_blocking_filter_may_be_empty(field_name):
+    # Real files leave the firmware version empty, and a telescope may have
+    # no blocking filter, so these two strings may be empty.
+    data = StarList.from_examples().model_dump()
+    data[field_name] = ""
+
+    assert getattr(StarList.model_validate(data), field_name) == ""
+
+
+@pytest.mark.parametrize("value", ["FK5", "icrs", "ICRS ", "", "J2000"])
+def test_refframe_rejects_anything_but_icrs(value):
+    # Consumers treat every coordinate as ICRS, so a file that names any
+    # other frame, or ICRS written another way, is rejected at the field.
+    data = StarList.from_examples().model_dump()
+    assert StarList.model_validate(data).refframe == "ICRS"
+    data["refframe"] = value
+
+    with pytest.raises(ValidationError) as excinfo:
+        StarList.model_validate(data)
+
+    assert excinfo.value.errors()[0]["loc"] == ("refframe",)
+
+
 def test_reference_schema_states_the_1_0_0_limits():
     # The committed schema_definition.json, which other languages validate
     # against, carries each limit 1.0.0 added.
@@ -879,6 +982,15 @@ def test_reference_schema_states_the_1_0_0_limits():
     for name, limit in INT_MAXIMA.items():
         types = star_list[name].get("anyOf", [star_list[name]])
         assert types[0]["maximum"] == limit, name
+    star_item = schema["$defs"]["StarItem"]["properties"]
+    assert star_item["count_err"]["exclusiveMinimum"] == 0
+    for name in ("exposure", "egain", "largest_usable_adu_value"):
+        assert star_list[name]["exclusiveMinimum"] == 0, name
+    assert star_list["site_elev"]["minimum"] == -500
+    assert star_list["site_elev"]["maximum"] == 9000
+    assert star_list["tel_manufac"]["minLength"] == 1
+    assert star_list["tel_model"]["minLength"] == 1
+    assert star_list["refframe"]["pattern"] == "^ICRS$"
 
 
 def _count_cells(row):

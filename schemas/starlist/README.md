@@ -153,8 +153,13 @@ week-date forms and an impossible date or time are refused), checked by a
 model alone refuses an impossible date such as February 30); cap
 `tel_manufac` and `tel_model` at 31 characters; put an upper bound on
 `width`, `height` and `stack` (32767), `adc_depth` (64) and
-`largest_usable_adu_value` (2147483647); and allow at most 1000 star lists
-in a file and 100 `photometry_software` entries in a star list.
+`largest_usable_adu_value` (2147483647); allow at most 1000 star lists
+in a file and 100 `photometry_software` entries in a star list; require
+`exposure`, `egain`, `largest_usable_adu_value` and each star's `count_err`
+to be greater than 0; limit `site_elev` to -500 to 9000 meters; require
+`tel_manufac` and `tel_model` to be non-empty; and accept only `ICRS` as
+`refframe`, the frame `ra` and `dec` are in. `site_lat` is positive north and
+`site_lon` positive east.
 
 Every generation that has been left behind keeps a *frozen* copy of its models
 in its own module (`_aavso_starlist_legacy.py` for the legacy generation,
@@ -306,7 +311,7 @@ of the version it claims. It does not apply anything a later version added:
 for instance a 0.3.x file may hold infinity or NaN, strings of any length,
 more than 100000 star items or a `stack` of 0, and a 0.4.x file an observer
 code that is not 2 to 7 uppercase letters, an `obs_time` not of the 1.0.0
-form, or a value over a 1.0.0 limit, which `model_dump(mode="json")` of the
+form, or a value outside a 1.0.0 limit, which `model_dump(mode="json")` of the
 result emits as they are. A boolean or numeric string in a numeric field is
 also accepted, but comes back as the number the 0.4 model read it as. To
 hold every file to the current schema, read it with
@@ -346,8 +351,11 @@ bytes (or a numpy wrapper of one) in a numeric field into the number the 0.4
 reader read it as, but refuses an observer code that is not 2 to 7 letters, an
 `obs_time` not of the 1.0.0 form or not a real date and time (such as
 `2021-06-15`, `2021-06-15t03:45:00` or `20210615T034500`), a `tel_manufac` or
-`tel_model` longer than 31 characters, an integer over its 1.0.0 maximum, more
-than 1000 star lists or more than 100 `photometry_software` entries. The field
+`tel_model` longer than 31 characters or empty, an integer over its 1.0.0
+maximum, more than 1000 star lists or more than 100 `photometry_software`
+entries, an `exposure`, `egain`, `largest_usable_adu_value` or `count_err`
+that is not greater than 0, a `site_elev` outside -500 to 9000, or a
+`refframe` other than `ICRS`. The field
 is named in the error message, not in pydantic's `loc` (which is empty), and
 only the first such problem is reported. Either way it is not a
 `MigrationResultError`, since the package is not at fault.
