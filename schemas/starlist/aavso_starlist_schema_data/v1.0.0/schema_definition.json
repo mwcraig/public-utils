@@ -97,7 +97,7 @@
           "unit": "adu"
         },
         "peak_count": {
-          "description": "Peak counts of the star",
+          "description": "Largest single-pixel value, before background or bias subtraction, among the pixels that contribute to this star list's `tot_count`, in the same pixel values as `largest_usable_adu_value`",
           "examples": [
             31454.963
           ],
@@ -312,7 +312,7 @@
           "unit": "bit"
         },
         "largest_usable_adu_value": {
-          "description": "Largest usable analog-to-digital unit value, greater than 0",
+          "description": "Largest usable pixel value in adu, greater than 0, in the pixel values the counts in this star list were measured from",
           "examples": [
             41000
           ],
@@ -323,7 +323,7 @@
           "unit": "adu"
         },
         "egain": {
-          "description": "Gain of the camera in e-/adu, greater than 0",
+          "description": "Gain in e-/adu of the pixel values the counts in this star list were measured from, greater than 0",
           "examples": [
             1.2
           ],

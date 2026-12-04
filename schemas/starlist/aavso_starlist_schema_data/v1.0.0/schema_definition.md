@@ -28,8 +28,8 @@
 | Telescope Model | tel_model | str | none | Model of the telescope, not empty | "Origin 1" |
 | Telescope Firmware | tel_firmware | str | none | Firmware version of the telescope | "20240817.01" |
 | A/D Converter Bit Depth | adc_depth | int | bit | Bit depth of the analog-to-digital converter | 14 |
-| Largest Usable ADU Value | largest_usable_adu_value | int | adu | Largest usable analog-to-digital unit value, greater than 0 | 41000 |
-| System gain | egain | float | e-/adu | Gain of the camera in e-/adu, greater than 0 | 1.2 |
+| Largest Usable ADU Value | largest_usable_adu_value | int | adu | Largest usable pixel value in adu, greater than 0, in the pixel values the counts in this star list were measured from | 41000 |
+| System gain | egain | float | e-/adu | Gain in e-/adu of the pixel values the counts in this star list were measured from, greater than 0 | 1.2 |
 | Bias Level | bias | float \| None | adu | Bias (offset) level of this frame in adu: the value `bkgd_count` would hold with no photon arrivals and no dark current, in the pixel values the counts in this star list were measured from. For a frame the vendor has dark-subtracted and then offset to keep pixel values positive, this is that fixed offset. For a raw frame with no dark, flat or bias correction, it is the mean level of a bias frame. It is 0 if the bias or offset has already been subtracted from the pixel values. For a star list measured on a stacked image it is the level in that image: the sum of the per-frame offsets for a summed stack, the per-frame offset for a mean or median stack. None if not available. | 1000.0 |
 | Typical FWHM | fwhm | float | pixel | Typical full width at half maximum of the stars in this image | 3.5 |
 | Coordinate Reference Frame | refframe | str | none | Reference frame of the star coordinates `ra` and `dec`; must be `ICRS`, the only frame accepted | "ICRS" |
@@ -52,5 +52,5 @@
 | Star Count | tot_count | float | adu | Total integrated counts of the star, background-subtracted | 156700.4 |
 | Count Error | count_err | float | adu | Error in the total integrated counts of the star, greater than 0 | 15300.1 |
 | Background counts | bkgd_count | float | adu | Background count level per pixel in the vicinity of the star | 1209.45 |
-| Peak Counts | peak_count | float | adu | Peak counts of the star | 31454.963 |
+| Peak Counts | peak_count | float | adu | Largest single-pixel value, before background or bias subtraction, among the pixels that contribute to this star list's `tot_count`, in the same pixel values as `largest_usable_adu_value` | 31454.963 |
 | Star FWHM | fwhm | float \| None | pixel | Full width at half maximum of this star's image, as opposed to the typical value for the whole image in the star list's `fwhm`. None if not available. | 3.4 |

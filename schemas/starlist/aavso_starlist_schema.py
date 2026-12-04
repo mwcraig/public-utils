@@ -410,7 +410,12 @@ class StarItem(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
         Field(
             ge=0,
             title="Peak Counts",
-            description="Peak counts of the star",
+            description=(
+                "Largest single-pixel value, before background or bias "
+                "subtraction, among the pixels that contribute to this star "
+                "list's `tot_count`, in the same pixel values as "
+                "`largest_usable_adu_value`"
+            ),
             json_schema_extra=dict(unit="adu"),
             examples=[31454.963]
         ),
@@ -632,7 +637,10 @@ class StarList(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
             gt=0,
             le=2_147_483_647,
             title="Largest Usable ADU Value",
-            description="Largest usable analog-to-digital unit value, greater than 0",
+            description=(
+                "Largest usable pixel value in adu, greater than 0, in the "
+                "pixel values the counts in this star list were measured from"
+            ),
             json_schema_extra=dict(unit="adu"),
             examples=[41000]
         ),
@@ -643,7 +651,10 @@ class StarList(BaseModel, PrettyPrintMixin, GenerateInstanceFromExamplesMixin):
         Field(
             gt=0,
             title="System gain",
-            description="Gain of the camera in e-/adu, greater than 0",
+            description=(
+                "Gain in e-/adu of the pixel values the counts in this star "
+                "list were measured from, greater than 0"
+            ),
             json_schema_extra=dict(unit="e-/adu"),
             examples=[1.2]
         ),
